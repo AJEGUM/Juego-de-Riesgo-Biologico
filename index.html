@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Riesgos Biológicos en ADSO</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#0f1724; --accent:#ffb86b; --danger:#ff6b6b;
+    --safe:#6bffb8; --muted:#9aa7bd;
+  }
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+  body{background:linear-gradient(180deg,var(--bg),#07101a);color:#e6eef6;display:flex;align-items:center;justify-content:center;padding:20px;}
+  .container{width:1000px;max-width:100%;min-height:650px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;box-shadow:0 10px 30px rgba(2,6,23,0.7);overflow:hidden;display:grid;grid-template-columns:300px 1fr;}
+  .panel{padding:18px;box-sizing:border-box;border-right:1px solid rgba(255,255,255,0.03);display:flex;flex-direction:column;}
+  h1{font-size:20px;margin:0 0 8px;}
+  p.small{color:var(--muted);font-size:13px;margin:6px 0 16px;}
+  label{font-size:13px;color:var(--muted);display:block;margin-top:10px;}
+  input[type="text"]{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02);color:inherit;box-sizing:border-box;}
+  .btn{display:inline-block;padding:8px 12px;border-radius:8px;background:var(--accent);color:#07101a;font-weight:600;border:none;cursor:pointer;margin-top:8px;}
+  .muted-box{background:rgba(255,255,255,0.02);padding:10px;border-radius:8px;margin-top:12px;color:var(--muted);font-size:13px;}
+  #maskCards{margin-top:12px;display:flex;flex-direction:column;gap:8px;}
+  .mask-card{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);padding:10px;border-radius:8px;font-size:13px;}
+  .mask-card strong{color:var(--safe);}
+  .mask-card button{margin-top:6px;padding:5px 8px;font-size:12px;border-radius:6px;border:none;cursor:pointer;background:var(--safe);color:#000;font-weight:600;}
+  
+  .game-wrap{position:relative;display:flex;flex-direction:column;height:100%;}
+  .hud{display:flex;align-items:center;gap:12px;padding:12px;border-bottom:1px solid rgba(255,255,255,0.02);}
+  .lives{display:flex;gap:6px;align-items:center;}
+  .heart{width:20px;height:20px;background:linear-gradient(180deg,var(--danger),#ff3355);border-radius:4px;}
+  .stats{display:flex;gap:12px;align-items:center;color:var(--muted);font-size:14px;}
+  .gameArea{flex:1;position:relative;margin:12px;border-radius:8px;padding:12px;overflow:hidden;
+    background: radial-gradient(800px 300px at 70% 10%, rgba(255,255,255,0.02), transparent),
+                linear-gradient(180deg, rgba(10,20,30,0.3), rgba(3,6,10,0.6));}
+  #player{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:120px;height:120px;border-radius:50%;background:linear-gradient(180deg,#0a90ff,#0055aa);display:flex;align-items:center;justify-content:center;color:white;font-weight:700;box-shadow:0 10px 30px rgba(2,6,23,0.7);}
+  #playerTitle{position:absolute;top:-30px;width:100%;text-align:center;font-size:14px;color:var(--muted);}
+  .virus{position:absolute;border-radius:50%;cursor:pointer;transition:transform .15s ease;}
+  .virus svg{width:100%;height:100%;pointer-events:none;}
+  .virus.destroyed{transform:scale(.1);opacity:0;transition:all .3s ease;}
+  .ally{position:absolute;border-radius:50%;width:60px;height:60px;background:linear-gradient(180deg,#00ffaa,#006633);display:flex;align-items:center;justify-content:center;font-size:12px;color:#000;font-weight:700;box-shadow:0 4px 15px rgba(0,0,0,0.4);}
+  .speech{position:absolute;background:rgba(255,255,255,0.9);color:#000;font-size:11px;padding:3px 6px;border-radius:6px;margin-top:-20px;white-space:nowrap;}
+  .screen-overlay{position:absolute;inset:0;background:rgba(3,6,10,0.8);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;z-index:40;}
+  .hidden{display:none;}
+  .epic{animation:epicFlash 1s alternate infinite;}
+  @keyframes epicFlash{from{background:rgba(255,0,0,0.2);}to{background:rgba(100,0,0,0.5);}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="panel">
+    <h1>Riesgos Biológicos — ADSO</h1>
+    <p class="small">Elimina virus con un clic. Los tapabocas te los manda el profe Edward.<br/>
+    Acepta con clic o con <b>Espacio / Q</b>. <br/>Pulsa <b>A</b> para activar a tu equipo (cada 20s).</p>
+
+    <label>Tu nombre</label>
+    <input id="playerName" type="text" placeholder="Escribe tu nombre (mín 2)" />
+
+    <div id="alliesInputs">
+      <label>Aliado 1</label><input id="ally1" type="text" placeholder="Nombre del aliado 1" />
+      <label>Aliado 2</label><input id="ally2" type="text" placeholder="Nombre del aliado 2" />
+      <label>Aliado 3</label><input id="ally3" type="text" placeholder="Nombre del aliado 3" />
+    </div>
+
+    <button id="startBtn" class="btn" disabled>Iniciar Juego</button>
+
+    <div class="muted-box">
+      <strong>Objetivo:</strong>
+      <div style="font-size:13px;margin-top:6px;">
+        Haz clic en cada virus para eliminarlos.<br/>
+        Si pierdes tus 5 vidas, pierdes el juego.<br/>
+        Usa el poder del equipo (<b>A</b>) para que tus aliados limpien la pantalla.
+      </div>
+    </div>
+
+    <div id="maskCards"></div>
+  </div>
+
+  <div class="game-wrap">
+    <div class="hud">
+      <div class="lives">
+        <div style="font-size:13px;color:var(--muted);margin-right:8px;">Vidas</div>
+        <div id="lives" style="display:flex;gap:6px"></div>
+      </div>
+      <div class="stats">
+        <div>Tiempo: <span id="timeDisplay">00:00</span></div>
+        <div>| Puntaje: <span id="scoreDisplay">0</span></div>
+        <div>| Ronda: <span id="roundDisplay">1</span></div>
+      </div>
+      <div style="margin-left:auto;color:var(--muted);font-size:13px" id="currentPlayerName">Jugador</div>
+    </div>
+
+    <div class="gameArea" id="gameArea">
+      <div id="player">
+        <div id="playerTitle">Protege el único pc del ambiente 115</div>
+        👨‍💻
+      </div>
+      <div id="startScreen" class="screen-overlay">
+        <h2>Si pierdes vas a hacer un 8 con la cola</h2>
+        <button id="startBtn2" class="btn">Iniciar Juego</button>
+      </div>
+      <div id="gameOverScreen" class="screen-overlay hidden">
+        <h2 id="gameOverMessage">Juego terminado</h2>
+        <h3 style="color:var(--danger);font-size:28px;font-weight:900;">HAGA UN 8 CON LA COLA</h3>
+        <button id="restartBtn" class="btn">Reiniciar</button>
+      </div>
+      <div id="epicMessage" class="screen-overlay hidden" style="background:rgba(200,0,0,0.4);color:white;font-size:28px;font-weight:800;">
+        ⚡ Utilizando la fuerza de GPT ⚡
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+class BiohazardGame {
+  constructor(){
+    this.gameArea=document.getElementById('gameArea');
+    this.livesContainer=document.getElementById('lives');
+    this.timeDisplay=document.getElementById('timeDisplay');
+    this.scoreDisplay=document.getElementById('scoreDisplay');
+    this.roundDisplay=document.getElementById('roundDisplay');
+    this.playerNameInput=document.getElementById('playerName');
+    this.currentPlayerName=document.getElementById('currentPlayerName');
+    this.startBtn=document.getElementById('startBtn');
+    this.startBtn2=document.getElementById('startBtn2');
+    this.maskCards=document.getElementById('maskCards');
+    this.alliesInputs=document.getElementById('alliesInputs');
+    this.epicMessage=document.getElementById('epicMessage');
+
+    this.playerName='';
+    this.allyNames=[];
+    this.lives=5;
+    this.maxLives=5;
+    this.score=0;
+    this.time=0;
+    this.round=1;
+    this.gameRunning=false;
+    this.viruses=[];
+    this.allies=[];
+    this.alliesActive=false;
+    this.canUseAllies=true;
+
+    this.intervalTime=null;
+    this.intervalSpawn=null;
+    this.intervalMove=null;
+    this.intervalMask=null;
+
+    this.init();
+  }
+
+  init(){
+    this.playerNameInput.addEventListener('input',()=>this.validateInput());
+    this.startBtn.addEventListener('click',()=>this.startGame());
+    this.startBtn2.addEventListener('click',()=>this.startGame());
+    document.getElementById('restartBtn').addEventListener('click',()=>this.startGame());
+
+    document.addEventListener("keydown",(e)=>{
+      if(e.code==="Space"||e.key.toLowerCase()==="q"){
+        const firstCard=this.maskCards.querySelector(".mask-card button");
+        if(firstCard) firstCard.click();
+      }
+      if(e.key.toLowerCase()==="a" && this.gameRunning && !this.alliesActive && this.canUseAllies){
+        this.summonAllies();
+      }
+    });
+
+    this.updateUI();
+  }
+
+  validateInput(){this.startBtn.disabled=this.playerNameInput.value.trim().length<2;}
+
+  startGame(){
+    this.playerName=this.playerNameInput.value.trim()||"Jugador";
+    this.allyNames=[
+      document.getElementById("ally1").value||"Aliado1",
+      document.getElementById("ally2").value||"Aliado2",
+      document.getElementById("ally3").value||"Aliado3"
+    ];
+    this.currentPlayerName.textContent=this.playerName;
+
+    this.lives=5;this.score=0;this.time=0;this.round=1;this.gameRunning=true;
+    this.viruses=[];this.maskCards.innerHTML="";this.alliesActive=false;this.canUseAllies=true;
+
+    this.alliesInputs.style.display="none";
+
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('gameOverScreen').classList.add('hidden');
+    this.epicMessage.classList.add('hidden');
+    this.gameArea.querySelectorAll('.virus,.ally,.speech').forEach(e=>e.remove());
+
+    clearInterval(this.intervalTime);clearInterval(this.intervalSpawn);clearInterval(this.intervalMove);clearInterval(this.intervalMask);
+
+    this.intervalTime=setInterval(()=>{if(this.gameRunning){this.time++;if(this.time%20===0)this.nextRound();this.updateUI();}},1000);
+    this.intervalSpawn=setInterval(()=>this.spawnWave(),1500);
+    this.intervalMove=setInterval(()=>this.moveViruses(),20);
+    this.intervalMask=setInterval(()=>this.addMaskCard(),10000);
+
+    this.updateUI();
+  }
+
+  nextRound(){this.round++;}
+
+  spawnWave(){
+    if(!this.gameRunning || this.alliesActive) return;
+    const count=Math.min(this.round+2,8);
+    for(let i=0;i<count;i++) this.spawnVirus();
+  }
+
+  spawnVirus(){
+    const virus=document.createElement('div');
+    virus.className='virus';
+    const baseSize=50;const virusSize=baseSize+(this.round*3);
+    virus.style.width=virus.style.height=virusSize+"px";
+    virus.innerHTML=`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="18" fill="#6be48b"/><g fill="#083d2e"><circle cx="26" cy="28" r="4"/><circle cx="38" cy="28" r="4"/></g><path d="M24 40c3 4 14 4 18 0" stroke="#083d2e" stroke-width="2" fill="none"/></svg>`;
+    const side=Math.floor(Math.random()*4);let x,y;
+    if(side===0){x=Math.random()*this.gameArea.clientWidth;y=-virusSize;}
+    if(side===1){x=Math.random()*this.gameArea.clientWidth;y=this.gameArea.clientHeight;}
+    if(side===2){x=-virusSize;y=Math.random()*this.gameArea.clientHeight;}
+    if(side===3){x=this.gameArea.clientWidth;y=Math.random()*this.gameArea.clientHeight;}
+    virus.style.left=x+"px";virus.style.top=y+"px";
+    this.gameArea.appendChild(virus);this.viruses.push(virus);
+
+    virus.addEventListener('click',()=>{
+      if(!this.gameRunning || this.alliesActive) return;
+      virus.classList.add('destroyed');
+      setTimeout(()=>virus.remove(),300);
+      this.viruses=this.viruses.filter(v=>v!==virus);
+      this.score+=10;
+      this.updateUI();
+    });
+  }
+
+  moveViruses(){
+    if(!this.gameRunning) return;
+    const player=document.getElementById('player');
+    const px=player.offsetLeft+player.offsetWidth/2;
+    const py=player.offsetTop+player.offsetHeight/2;
+    const speed=1.2+(this.round*0.5);
+
+    this.viruses.forEach(virus=>{
+      const vx=virus.offsetLeft+virus.offsetWidth/2;
+      const vy=virus.offsetTop+virus.offsetHeight/2;
+      const dx=px-vx,dy=py-vy;const dist=Math.sqrt(dx*dx+dy*dy);
+      virus.style.left=virus.offsetLeft+dx/dist*speed+"px";
+      virus.style.top=virus.offsetTop+dy/dist*speed+"px";
+      if(dist<50){virus.remove();this.viruses=this.viruses.filter(v=>v!==virus);this.loseLife();}
+    });
+  }
+
+  addMaskCard(){
+    if(!this.gameRunning) return;
+    if(this.lives>=this.maxLives) return;
+    if(this.maskCards.children.length>=1) return;
+    const card=document.createElement("div");
+    card.className="mask-card";
+    card.innerHTML=`<strong>El profe Edward</strong> te mandó un tapabocas.<br/><button>Aceptar</button>`;
+    card.querySelector("button").addEventListener("click",()=>{
+      if(this.lives<this.maxLives){this.lives++;}
+      card.remove();
+      this.updateUI();
+    });
+    this.maskCards.appendChild(card);
+  }
+
+  summonAllies(){
+    this.alliesActive=true;
+    this.canUseAllies=false;
+    setTimeout(()=>this.canUseAllies=true,20000); // cooldown 20s
+    this.allies.forEach(a=>a.remove());
+    this.allies=[];
+    const phrases=["Ñam Ñam Ñam","Esto es fácil","PROTEJAN LA DOCUMENTACIÓN"];
+
+    this.epicMessage.classList.remove("hidden");
+    this.gameArea.classList.add("epic");
+
+    this.allyNames.forEach((name,i)=>{
+      const ally=document.createElement("div");
+      ally.className="ally";
+      ally.textContent=name;
+      ally.style.left=(100+80*i)+"px";
+      ally.style.top=(100+60*i)+"px";
+      this.gameArea.appendChild(ally);
+      this.allies.push(ally);
+
+      const moveInterval=setInterval(()=>{
+        if(!this.alliesActive){clearInterval(moveInterval);return;}
+        ally.style.left=Math.random()*(this.gameArea.clientWidth-60)+"px";
+        ally.style.top=Math.random()*(this.gameArea.clientHeight-60)+"px";
+      },1000);
+
+      const speechInterval=setInterval(()=>{
+        if(!this.alliesActive){clearInterval(speechInterval);return;}
+        const s=document.createElement("div");
+        s.className="speech";
+        s.textContent=phrases[Math.floor(Math.random()*phrases.length)];
+        s.style.left=ally.offsetLeft+"px";
+        s.style.top=ally.offsetTop-20+"px";
+        this.gameArea.appendChild(s);
+        setTimeout(()=>s.remove(),1500);
+      },2500);
+    });
+
+    const interval=setInterval(()=>{
+      if(!this.alliesActive) return;
+      this.viruses.forEach(v=>{v.remove();this.score+=5;});
+      this.viruses=[];
+      this.updateUI();
+    },400);
+
+    setTimeout(()=>{
+      clearInterval(interval);
+      this.allies.forEach(a=>a.remove());
+      this.allies=[];
+      this.alliesActive=false;
+      this.epicMessage.classList.add("hidden");
+      this.gameArea.classList.remove("epic");
+    },10000);
+  }
+
+  loseLife(){this.lives--;this.updateUI();if(this.lives<=0)this.endGame();}
+
+  endGame(){this.gameRunning=false;clearInterval(this.intervalTime);clearInterval(this.intervalSpawn);clearInterval(this.intervalMove);clearInterval(this.intervalMask);document.getElementById("gameOverScreen").classList.remove("hidden");}
+
+  updateUI(){
+    this.livesContainer.innerHTML="";
+    for(let i=0;i<this.lives;i++){const heart=document.createElement("div");heart.className="heart";this.livesContainer.appendChild(heart);}
+    this.timeDisplay.textContent=new Date(this.time*1000).toISOString().substr(14,5);
+    this.scoreDisplay.textContent=this.score;
+    this.roundDisplay.textContent=this.round;
+  }
+}
+new BiohazardGame();
+</script>
+</body>
+</html>
